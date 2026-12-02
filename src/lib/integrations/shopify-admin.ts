@@ -222,3 +222,45 @@ export function ordersToFulfillmentCsv(orders: AdminOrder[]): string {
   });
   return [FULFILLMENT_COLUMNS.join(","), ...rows].join("\r\n");
 }
+
+/**
+ * Recent purchases for the "Dylin from Las Vegas bought RUSH" popup —
+ * the social proof the Qikify Sales Pop app showed on the old Shopify
+ * theme (that app only works inside a Shopify theme, not on this site).
+ * Built from real orders only, and only a first name and city leave
+ * the server: no last names, emails, phones or street addresses.
+ */
+export type RecentSale = {
+  firstName: string;
+  city?: string;
+  handle: string;
+  title: string;
+  createdAt: string;
+};
+
+// Private-event tickets and gift cards aren't products to show off.
+const NOT_SOCIAL_PROOF = new Set(["kava-party-ticket", "lumanai-gift-card"]);
+
+export async function getRecentSales(limit = 12): Promise<RecentSale[]> {
+  const orders = await getRecentOrders(40);
+  const sales: RecentSale[] = [];
+  for (const o of orders) {
+    const firstName = o.customerName.trim().split(/\s+/)[0];
+    if (!firstName) continue;
+    const item = o.items.find((i) => i.handle && !NOT_SOCIAL_PROOF.has(i.handle));
+    if (!item?.handle) continue;
+    // address is "street, city"; keep only the city.
+    const city = o.address.includes(",")
+      ? o.address.split(",").pop()!.trim()
+      : undefined;
+    sales.push({
+      firstName: firstName[0].toUpperCase() + firstName.slice(1),
+      city: city || undefined,
+      handle: item.handle,
+      title: item.title,
+      createdAt: o.createdAt,
+    });
+    if (sales.length >= limit) break;
+  }
+  return sales;
+}
