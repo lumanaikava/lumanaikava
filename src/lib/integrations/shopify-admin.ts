@@ -17,8 +17,45 @@ const API_VERSION = "2026-01";
 export function shopifyAdminConfigured(): boolean {
   return Boolean(
     process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN &&
-      process.env.SHOPIFY_ADMIN_TOKEN,
+      (process.env.SHOPIFY_ADMIN_TOKEN ||
+        (process.env.SHOPIFY_ADMIN_CLIENT_ID &&
+          process.env.SHOPIFY_ADMIN_CLIENT_SECRET)),
   );
+}
+
+/**
+ * Apps made in Shopify's Dev Dashboard (the only kind you can create
+ * since 2026) don't hand out a permanent token. Instead the server
+ * trades the app's client ID and secret for a token that lasts 24
+ * hours ("client credentials grant"). We keep it in memory and fetch a
+ * fresh one an hour before it runs out. An old admin-made token in
+ * SHOPIFY_ADMIN_TOKEN still wins if it's set.
+ */
+let grantToken: { value: string; expiresAt: number } | null = null;
+
+async function adminToken(domain: string): Promise<string> {
+  const fixed = process.env.SHOPIFY_ADMIN_TOKEN;
+  if (fixed) return fixed;
+  if (grantToken && grantToken.expiresAt > Date.now() + 60 * 60 * 1000) {
+    return grantToken.value;
+  }
+  const res = await fetch(`https://${domain}/admin/oauth/access_token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: process.env.SHOPIFY_ADMIN_CLIENT_ID ?? "",
+      client_secret: process.env.SHOPIFY_ADMIN_CLIENT_SECRET ?? "",
+    }),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Shopify token request failed: ${res.status}`);
+  const { access_token, expires_in } = (await res.json()) as {
+    access_token: string;
+    expires_in: number;
+  };
+  grantToken = { value: access_token, expiresAt: Date.now() + expires_in * 1000 };
+  return access_token;
 }
 
 export type AdminOrder = {
@@ -73,10 +110,9 @@ async function adminFetch<T>(
   variables?: Record<string, unknown>,
 ): Promise<T> {
   const domain = process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN;
-  const token = process.env.SHOPIFY_ADMIN_TOKEN;
-  if (!domain || !token) {
+  if (!domain || !shopifyAdminConfigured()) {
     throw new Error(
-      "Shopify Admin API not configured — set SHOPIFY_ADMIN_TOKEN in .env.local (needs read_orders scope).",
+      "Shopify Admin API not configured — set SHOPIFY_ADMIN_CLIENT_ID and SHOPIFY_ADMIN_CLIENT_SECRET (Dev Dashboard app with read_orders), or SHOPIFY_ADMIN_TOKEN.",
     );
   }
   const res = await fetch(
@@ -85,7 +121,7 @@ async function adminFetch<T>(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-Shopify-Access-Token": token,
+        "X-Shopify-Access-Token": await adminToken(domain),
       },
       body: JSON.stringify({ query, variables }),
       cache: "no-store", // orders must always be current
