@@ -286,7 +286,7 @@ type SalesQueryResult = {
         billingAddress: { firstName: string | null; city: string | null } | null;
         lineItems: {
           edges: {
-            node: { title: string; variant: { product: { handle: string } | null } | null };
+            node: { title: string };
           }[];
         };
       };
@@ -294,7 +294,15 @@ type SalesQueryResult = {
   };
 };
 
-export async function getRecentSales(limit = 12): Promise<RecentSale[]> {
+/**
+ * `handleForTitle` turns a line-item title into a product handle. The
+ * route passes one built from the public catalog, so this app needs no
+ * read_products permission; items it can't match are skipped.
+ */
+export async function getRecentSales(
+  handleForTitle: (title: string) => string | undefined,
+  limit = 12,
+): Promise<RecentSale[]> {
   // Only needs read_orders: names come from the order's own addresses,
   // not the customer record (which would need read_customers too).
   const data = await adminFetch<SalesQueryResult>(
@@ -307,7 +315,7 @@ export async function getRecentSales(limit = 12): Promise<RecentSale[]> {
               shippingAddress { firstName city }
               billingAddress { firstName city }
               lineItems(first: 10) {
-                edges { node { title variant { product { handle } } } }
+                edges { node { title } }
               }
             }
           }
@@ -320,10 +328,16 @@ export async function getRecentSales(limit = 12): Promise<RecentSale[]> {
     const addr = node.shippingAddress?.firstName ? node.shippingAddress : node.billingAddress;
     const firstName = addr?.firstName?.trim().split(/\s+/)[0];
     if (!firstName) continue;
-    const item = node.lineItems.edges
-      .map((e) => e.node)
-      .find((i) => i.variant?.product?.handle && !NOT_SOCIAL_PROOF.has(i.variant.product.handle));
-    const handle = item?.variant?.product?.handle;
+    let item: { title: string } | undefined;
+    let handle: string | undefined;
+    for (const { node: li } of node.lineItems.edges) {
+      const h = handleForTitle(li.title);
+      if (h && !NOT_SOCIAL_PROOF.has(h)) {
+        item = li;
+        handle = h;
+        break;
+      }
+    }
     if (!item || !handle) continue;
     const city = (node.shippingAddress?.city ?? node.billingAddress?.city)?.trim();
     sales.push({
