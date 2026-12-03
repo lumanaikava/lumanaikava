@@ -84,10 +84,11 @@ const nextConfig: NextConfig = {
           destination: `https://${process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "luamanai-kava.myshopify.com"}/api/:version/graphql.json`,
         },
         // Hydrogen's /__shopify/* proxy: the chat agent calls routes
-        // like /__shopify/agent/buyer-claims, served by the store.
+        // like /__shopify/agent/buyer-claims. A route handler forwards
+        // them with the storefront-origin header Shopify expects.
         {
           source: "/__shopify/:path+",
-          destination: `https://${process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "luamanai-kava.myshopify.com"}/:path+`,
+          destination: "/api/shopify-proxy/:path+",
         },
       ],
     };
