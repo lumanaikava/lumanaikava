@@ -83,6 +83,12 @@ const nextConfig: NextConfig = {
           source: "/api/:version(\\d{4}-\\d{2}|unstable)/graphql.json",
           destination: `https://${process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "luamanai-kava.myshopify.com"}/api/:version/graphql.json`,
         },
+        // Hydrogen's /__shopify/* proxy: the chat agent calls routes
+        // like /__shopify/agent/buyer-claims, served by the store.
+        {
+          source: "/__shopify/:path+",
+          destination: `https://${process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "luamanai-kava.myshopify.com"}/:path+`,
+        },
       ],
     };
   },
