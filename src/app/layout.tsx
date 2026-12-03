@@ -8,6 +8,7 @@ import CartDrawer from "@/components/CartDrawer";
 import FlashOverlay from "@/components/FlashOverlay";
 import SignupPopup from "@/components/SignupPopup";
 import SalesPop from "@/components/SalesPop";
+import ShopChat from "@/components/ShopChat";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { SITE_ORIGIN } from "@/lib/site-origin";
 
@@ -113,6 +114,17 @@ export default function RootLayout({
           <SignupPopup />
           <SalesPop />
         </CartProvider>
+        {/* Shopify Inbox chat. Shop ID from the Shopify admin; the
+            domain is the store's permanent myshopify domain. */}
+        {process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN && (
+          <ShopChat
+            shop={{
+              shopId: process.env.SHOPIFY_SHOP_ID ?? "79127511315",
+              storefrontId: process.env.SHOPIFY_STOREFRONT_ID ?? "0",
+              myshopifyDomain: process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN,
+            }}
+          />
+        )}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(businessJsonLd) }}
