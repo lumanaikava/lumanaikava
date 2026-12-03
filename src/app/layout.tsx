@@ -7,6 +7,7 @@ import { CartProvider } from "@/components/CartProvider";
 import CartDrawer from "@/components/CartDrawer";
 import FlashOverlay from "@/components/FlashOverlay";
 import SignupPopup from "@/components/SignupPopup";
+import SalesPop from "@/components/SalesPop";
 import { CONTACT_EMAIL } from "@/lib/contact";
 import { SITE_ORIGIN } from "@/lib/site-origin";
 
@@ -110,6 +111,7 @@ export default function RootLayout({
           <CartDrawer />
           <FlashOverlay />
           <SignupPopup />
+          <SalesPop />
         </CartProvider>
         <script
           type="application/ld+json"
