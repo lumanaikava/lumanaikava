@@ -14,7 +14,11 @@ export async function GET() {
   try {
     const { items } = await getCatalog();
     const byTitle = new Map(
-      items.map((p) => [p.name.trim().toLowerCase(), p.handle] as const),
+      // Only products people can buy right now: no point showing off a
+      // purchase of something that's on "Back soon".
+      items
+        .filter((p) => p.available)
+        .map((p) => [p.name.trim().toLowerCase(), p.handle] as const),
     );
     const sales = await getRecentSales((t) => byTitle.get(t.trim().toLowerCase()));
     return NextResponse.json(
@@ -23,10 +27,6 @@ export async function GET() {
     );
   } catch (err) {
     console.error("[recent-sales]", err);
-    return NextResponse.json({
-      sales: [],
-      status: "error",
-      reason: String(err instanceof Error ? err.message : err).slice(0, 200),
-    });
+    return NextResponse.json({ sales: [], status: "error" });
   }
 }
