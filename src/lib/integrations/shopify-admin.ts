@@ -277,24 +277,61 @@ export type RecentSale = {
 // Private-event tickets and gift cards aren't products to show off.
 const NOT_SOCIAL_PROOF = new Set(["kava-party-ticket", "lumanai-gift-card"]);
 
+type SalesQueryResult = {
+  orders: {
+    edges: {
+      node: {
+        createdAt: string;
+        shippingAddress: { firstName: string | null; city: string | null } | null;
+        billingAddress: { firstName: string | null; city: string | null } | null;
+        lineItems: {
+          edges: {
+            node: { title: string; variant: { product: { handle: string } | null } | null };
+          }[];
+        };
+      };
+    }[];
+  };
+};
+
 export async function getRecentSales(limit = 12): Promise<RecentSale[]> {
-  const orders = await getRecentOrders(40);
+  // Only needs read_orders: names come from the order's own addresses,
+  // not the customer record (which would need read_customers too).
+  const data = await adminFetch<SalesQueryResult>(
+    /* GraphQL */ `
+      query RecentSales {
+        orders(first: 40, sortKey: CREATED_AT, reverse: true) {
+          edges {
+            node {
+              createdAt
+              shippingAddress { firstName city }
+              billingAddress { firstName city }
+              lineItems(first: 10) {
+                edges { node { title variant { product { handle } } } }
+              }
+            }
+          }
+        }
+      }
+    `,
+  );
   const sales: RecentSale[] = [];
-  for (const o of orders) {
-    const firstName = o.customerName.trim().split(/\s+/)[0];
+  for (const { node } of data.orders.edges) {
+    const addr = node.shippingAddress?.firstName ? node.shippingAddress : node.billingAddress;
+    const firstName = addr?.firstName?.trim().split(/\s+/)[0];
     if (!firstName) continue;
-    const item = o.items.find((i) => i.handle && !NOT_SOCIAL_PROOF.has(i.handle));
-    if (!item?.handle) continue;
-    // address is "street, city"; keep only the city.
-    const city = o.address.includes(",")
-      ? o.address.split(",").pop()!.trim()
-      : undefined;
+    const item = node.lineItems.edges
+      .map((e) => e.node)
+      .find((i) => i.variant?.product?.handle && !NOT_SOCIAL_PROOF.has(i.variant.product.handle));
+    const handle = item?.variant?.product?.handle;
+    if (!item || !handle) continue;
+    const city = (node.shippingAddress?.city ?? node.billingAddress?.city)?.trim();
     sales.push({
-      firstName: firstName[0].toUpperCase() + firstName.slice(1),
+      firstName: firstName[0].toUpperCase() + firstName.slice(1).toLowerCase(),
       city: city || undefined,
-      handle: item.handle,
+      handle,
       title: item.title,
-      createdAt: o.createdAt,
+      createdAt: node.createdAt,
     });
     if (sales.length >= limit) break;
   }
