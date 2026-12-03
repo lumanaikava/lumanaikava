@@ -74,6 +74,16 @@ const nextConfig: NextConfig = {
           destination: "/bar",
         },
       ],
+      afterFiles: [
+        // Shopify's storefront scripts (the Inbox chat, and its
+        // customer-privacy helper) call the Storefront API on the
+        // site's own origin, the way Hydrogen sites serve it. Pass
+        // those calls through to the store.
+        {
+          source: "/api/:version(\\d{4}-\\d{2}|unstable)/graphql.json",
+          destination: `https://${process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "luamanai-kava.myshopify.com"}/api/:version/graphql.json`,
+        },
+      ],
     };
   },
 

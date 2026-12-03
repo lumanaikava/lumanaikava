@@ -120,7 +120,9 @@ export default function RootLayout({
           <ShopChat
             shop={{
               shopId: process.env.SHOPIFY_SHOP_ID ?? "79127511315",
-              storefrontId: process.env.SHOPIFY_STOREFRONT_ID ?? "0",
+              // Empty on purpose: it turns off Shopify's perf-kit
+              // beacon, which needs a Hydrogen route this site lacks.
+              storefrontId: "",
               myshopifyDomain: process.env.NEXT_PUBLIC_SHOPIFY_STORE_DOMAIN,
             }}
           />
