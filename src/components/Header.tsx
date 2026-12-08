@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { navLinks } from "@/lib/nav";
 import CartButton from "@/components/CartButton";
+import AnnouncementBar from "@/components/AnnouncementBar";
 
 /**
  * Shopify's hosted customer accounts. Login, order history and the
@@ -18,6 +19,7 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-shell/10 bg-abyss/80 backdrop-blur-md">
+      <AnnouncementBar />
       <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
         {/* Logo and the booking CTA travel together — Book is the one
             action worth putting beside the brand, not stranded at the
